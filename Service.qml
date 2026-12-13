@@ -72,9 +72,7 @@ Item {
     if (!root.capsOn) return
     var rect = CapsLockModel.windowRect(windowJson)
     var screens = Quickshell.screens
-    var index = rect
-      ? CapsLockModel.screenIndexAt({ x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }, screens)
-      : -1
+    var index = rect ? CapsLockModel.screenIndexForRect(rect, screens) : -1
     if (index >= 0) {
       root.targetScreen = screens[index]
       root.windowArea = { x: rect.x - screens[index].x, y: rect.y - screens[index].y, width: rect.width, height: rect.height }

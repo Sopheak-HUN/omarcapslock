@@ -5,7 +5,7 @@ import vm from 'node:vm';
 
 const source = readFileSync(new URL('../CapsLockModel.js', import.meta.url), 'utf8');
 const model = vm.runInNewContext(source.replace('.pragma library', '')
-    + '; ({ ledPaths, capsLockOn, screenIndexAt, windowRect, placeBadge })');
+    + '; ({ ledPaths, capsLockOn, screenIndexAt, screenIndexForRect, windowRect, placeBadge })');
 
 test('ledPaths drops blank lines and an unmatched glob', () => {
     assert.deepEqual([...model.ledPaths('/sys/class/leds/input3::capslock/brightness\n\n')],
@@ -22,16 +22,27 @@ test('capsLockOn is on when any keyboard LED is lit and unknown with no readable
     assert.equal(model.capsLockOn([]), null);
 });
 
-test('screenIndexAt finds the screen under the cursor across uneven monitors', () => {
-    const screens = [
-        { x: 0, y: 0, width: 1920, height: 1080 },
-        { x: 1920, y: -200, width: 1280, height: 1600 },
-    ];
-    assert.equal(model.screenIndexAt({ x: 1919, y: 500 }, screens), 0);
-    assert.equal(model.screenIndexAt({ x: 1920, y: 500 }, screens), 1);
+const unevenScreens = [
+    { x: 0, y: 0, width: 1920, height: 1080 },
+    { x: 1920, y: -200, width: 1280, height: 1600 },
+];
+
+test('screenIndexAt finds the screen holding a point across uneven monitors', () => {
+    assert.equal(model.screenIndexAt({ x: 1919, y: 500 }, unevenScreens), 0);
+    assert.equal(model.screenIndexAt({ x: 1920, y: 500 }, unevenScreens), 1);
     // Above the first screen but inside the taller second one's span only.
-    assert.equal(model.screenIndexAt({ x: 2000, y: -100 }, screens), 1);
-    assert.equal(model.screenIndexAt({ x: 100, y: -100 }, screens), -1);
+    assert.equal(model.screenIndexAt({ x: 2000, y: -100 }, unevenScreens), 1);
+    assert.equal(model.screenIndexAt({ x: 100, y: -100 }, unevenScreens), -1);
+});
+
+test('screenIndexForRect falls back to the most-overlapped screen when the center is off screen', () => {
+    // Centered on the second screen.
+    assert.equal(model.screenIndexForRect({ x: 2000, y: 0, width: 400, height: 300 }, unevenScreens), 1);
+    // Center (100, -100) is above the first screen, which the window still overlaps.
+    assert.equal(model.screenIndexForRect({ x: 0, y: -300, width: 200, height: 400 }, unevenScreens), 0);
+    // Dragged mostly past the second screen's right edge.
+    assert.equal(model.screenIndexForRect({ x: 3100, y: 0, width: 400, height: 300 }, unevenScreens), 1);
+    assert.equal(model.screenIndexForRect({ x: 5000, y: 0, width: 100, height: 100 }, unevenScreens), -1);
 });
 
 test('windowRect reads hyprctl activewindow and rejects no window or bad output', () => {
@@ -48,6 +59,9 @@ test('placeBadge centers across the window just above its bottom edge', () => {
     // An off-center window: centered on the window, not the screen.
     assert.deepEqual({ ...model.placeBadge({ x: 100, y: 50, width: 300, height: 400 }, size, screen, 48, 8) },
         { x: 220, y: 362 });
+    // A 60 px tall dialog is shorter than the gap plus the badge: stay at its top, not above it.
+    assert.deepEqual({ ...model.placeBadge({ x: 100, y: 200, width: 300, height: 60 }, size, screen, 48, 8) },
+        { x: 220, y: 200 });
 });
 
 test('placeBadge keeps the badge on screen for a window running off it', () => {
