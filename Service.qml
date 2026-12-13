@@ -15,7 +15,7 @@ import "CapsLockModel.js" as CapsLockModel
 Item {
   id: root
 
-  // Tests point this at a fixture root standing in for /sys.
+  // A fixture root standing in for /sys, to try the plugin with fake LEDs.
   readonly property string sysRoot: Quickshell.env("OMARCHY_SYS_ROOT") || ""
   readonly property int pollInterval: 150
   readonly property int displayDuration: 1200
@@ -77,31 +77,21 @@ Item {
     hideTimer.restart()
   }
 
-  function rescan() {
-    if (ledScan.running) ledScan.rescanPending = true
-    else ledScan.running = true
-  }
-
-  Component.onCompleted: rescan()
+  // Asking a running scan to run again queues one more run after it.
+  Component.onCompleted: ledScan.running = true
 
   // Keyboards come and go with their LEDs.
   Connections {
     target: Commons.InputDevices
-    function onChanged() { root.rescan() }
+    function onChanged() { ledScan.running = true }
   }
 
   Process {
     id: ledScan
-    property bool rescanPending: false
     command: ["sh", "-c", "for f in \"$1\"/sys/class/leds/*::capslock/brightness; do printf '%s\\n' \"$f\"; done",
       "capslock-leds", root.sysRoot]
     stdout: StdioCollector {
       onStreamFinished: root.ledPaths = CapsLockModel.ledPaths(text)
-    }
-    onRunningChanged: {
-      if (running || !rescanPending) return
-      rescanPending = false
-      running = true
     }
   }
 
