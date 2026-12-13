@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "Sopheak-HUN",
   "homepage": "https://github.com/Sopheak-HUN/omarcapslock",
-  "description": "Shows a small popup beside the mouse cursor whenever Caps Lock turns on or off.",
+  "description": "Shows a macOS-style Caps Lock badge under the mouse cursor when Caps Lock turns on.",
   "kinds": ["service"],
   "entryPoints": {
     "service": "Service.qml"
