@@ -8,8 +8,11 @@ import qs.Commons as Commons
 import qs.Ui
 import "CapsLockModel.js" as CapsLockModel
 
-// Shows a Caps Lock badge under the mouse cursor when Caps Lock turns on, in
-// the manner of macOS, and takes it away as soon as Caps Lock turns off.
+// Shows a Caps Lock badge near the bottom of the focused window when Caps Lock
+// turns on, in the manner of macOS, and takes it away as soon as Caps Lock
+// turns off. Wayland gives the shell no text caret position (Hyprland keeps
+// it to itself, and most apps don't report it over accessibility), so the
+// badge sits where typing goes rather than at the caret itself.
 // Neither Hyprland's event socket nor Quickshell reports lock state, and a key
 // binding misses layouts that reach Caps Lock another way, so the state is
 // read from the keyboards' Caps Lock LEDs, which Hyprland keeps in step with
@@ -29,11 +32,12 @@ Item {
   property bool capsOn: false
   property bool opened: false
   property var targetScreen: null
-  property point cursor: Qt.point(0, 0)
+  // The focused window relative to targetScreen, or null for none.
+  property var windowArea: null
 
   readonly property int badgeWidth: Style.space(58)
   readonly property int badgeHeight: Style.space(44)
-  readonly property int cursorOffset: Style.space(22)
+  readonly property int bottomGap: Style.space(48)
   readonly property int edgeMargin: Style.space(8)
   // White on the accent unless the accent is light enough that black reads
   // better (WCAG contrast crosses over at a luminance of about 0.18).
@@ -56,32 +60,29 @@ Item {
     if (on === root.capsOn) return
     root.capsOn = on
     if (on) {
-      cursorQuery.running = true
+      windowQuery.running = true
     } else {
       hideTimer.stop()
       root.opened = false
     }
   }
 
-  function showAt(cursorJson) {
-    // Caps Lock went off again while the cursor was being looked up.
+  function showFor(windowJson) {
+    // Caps Lock went off again while the window was being looked up.
     if (!root.capsOn) return
-    var point = null
-    try {
-      var parsed = JSON.parse(cursorJson)
-      if (isFinite(parsed.x) && isFinite(parsed.y)) point = Qt.point(parsed.x, parsed.y)
-    } catch (e) {}
-
+    var rect = CapsLockModel.windowRect(windowJson)
     var screens = Quickshell.screens
-    var index = point ? CapsLockModel.screenIndexAt(point, screens) : -1
+    var index = rect
+      ? CapsLockModel.screenIndexAt({ x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }, screens)
+      : -1
     if (index >= 0) {
       root.targetScreen = screens[index]
-      root.cursor = Qt.point(point.x - screens[index].x, point.y - screens[index].y)
+      root.windowArea = { x: rect.x - screens[index].x, y: rect.y - screens[index].y, width: rect.width, height: rect.height }
     } else {
-      // Without a cursor position, let the compositor pick the focused output
+      // With no focused window, let the compositor pick the focused output
       // and sit the badge in its middle.
       root.targetScreen = null
-      root.cursor = Qt.point(-1, -1)
+      root.windowArea = null
     }
     root.opened = true
     hideTimer.restart()
@@ -125,10 +126,10 @@ Item {
   }
 
   Process {
-    id: cursorQuery
-    command: ["hyprctl", "cursorpos", "-j"]
+    id: windowQuery
+    command: ["hyprctl", "activewindow", "-j"]
     stdout: StdioCollector {
-      onStreamFinished: root.showAt(text)
+      onStreamFinished: root.showFor(text)
     }
   }
 
@@ -151,10 +152,10 @@ Item {
     Rectangle {
       id: badge
 
-      readonly property var placed: root.cursor.x < 0
+      readonly property var placed: root.windowArea === null
         ? Qt.point(Math.round((panel.width - badge.width) / 2), Math.round((panel.height - badge.height) / 2))
-        : CapsLockModel.placeBadge(root.cursor, { width: badge.width, height: badge.height },
-          { width: panel.width, height: panel.height }, root.cursorOffset, root.edgeMargin)
+        : CapsLockModel.placeBadge(root.windowArea, { width: badge.width, height: badge.height },
+          { width: panel.width, height: panel.height }, root.bottomGap, root.edgeMargin)
 
       x: badge.placed.x
       y: badge.placed.y

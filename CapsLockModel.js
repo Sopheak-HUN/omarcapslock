@@ -23,7 +23,7 @@ function capsLockOn(readings) {
   return values.some(function(text) { return Number(text) > 0 })
 }
 
-// Index of the screen whose logical rectangle holds the global cursor point,
+// Index of the screen whose logical rectangle holds the global point,
 // or -1. Rectangles are half-open so a point on a shared edge picks one screen.
 function screenIndexAt(point, screens) {
   for (var i = 0; i < screens.length; i++) {
@@ -34,17 +34,28 @@ function screenIndexAt(point, screens) {
   return -1
 }
 
-// Top-left corner for a badge of `size` under a cursor at `local` (relative
-// to the screen): centered on the pointer and `offset` below it, or above it
-// when there is no room below, then clamped `margin` inside the edges.
-function placeBadge(local, size, screenSize, offset, margin) {
+// The focused window's rectangle in global layout coordinates from
+// `hyprctl activewindow -j`, or null when nothing is focused (Hyprland prints
+// `{}`) or the output is not what was expected.
+function windowRect(json) {
+  var win
+  try { win = JSON.parse(json) } catch (e) { return null }
+  if (!win || !Array.isArray(win.at) || !Array.isArray(win.size)) return null
+  var rect = { x: Number(win.at[0]), y: Number(win.at[1]), width: Number(win.size[0]), height: Number(win.size[1]) }
+  if (![rect.x, rect.y, rect.width, rect.height].every(isFinite) || rect.width <= 0 || rect.height <= 0)
+    return null
+  return rect
+}
+
+// Top-left corner for a badge of `size` in a window at `local` (relative to
+// the screen): centered across the window with its bottom `gap` above the
+// window's bottom edge, then clamped `margin` inside the screen.
+function placeBadge(local, size, screenSize, gap, margin) {
   function clamp(start, length, limit) {
     return Math.round(Math.max(margin, Math.min(start, limit - margin - length)))
   }
-  var y = local.y + offset
-  if (y + size.height > screenSize.height - margin) y = local.y - offset - size.height
   return {
-    x: clamp(local.x - size.width / 2, size.width, screenSize.width),
-    y: clamp(y, size.height, screenSize.height)
+    x: clamp(local.x + (local.width - size.width) / 2, size.width, screenSize.width),
+    y: clamp(local.y + local.height - gap - size.height, size.height, screenSize.height)
   }
 }

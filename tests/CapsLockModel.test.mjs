@@ -5,7 +5,7 @@ import vm from 'node:vm';
 
 const source = readFileSync(new URL('../CapsLockModel.js', import.meta.url), 'utf8');
 const model = vm.runInNewContext(source.replace('.pragma library', '')
-    + '; ({ ledPaths, capsLockOn, screenIndexAt, placeBadge })');
+    + '; ({ ledPaths, capsLockOn, screenIndexAt, windowRect, placeBadge })');
 
 test('ledPaths drops blank lines and an unmatched glob', () => {
     assert.deepEqual([...model.ledPaths('/sys/class/leds/input3::capslock/brightness\n\n')],
@@ -34,17 +34,26 @@ test('screenIndexAt finds the screen under the cursor across uneven monitors', (
     assert.equal(model.screenIndexAt({ x: 100, y: -100 }, screens), -1);
 });
 
-test('placeBadge centers under the cursor and flips above it at the bottom edge', () => {
-    const size = { width: 60, height: 40 };
-    const screen = { width: 1000, height: 600 };
-    assert.deepEqual({ ...model.placeBadge({ x: 500, y: 100 }, size, screen, 18, 8) }, { x: 470, y: 118 });
-    // 560 + 18 + 40 runs past 600 - 8, so the badge goes above the pointer.
-    assert.deepEqual({ ...model.placeBadge({ x: 500, y: 560 }, size, screen, 18, 8) }, { x: 470, y: 502 });
+test('windowRect reads hyprctl activewindow and rejects no window or bad output', () => {
+    assert.deepEqual({ ...model.windowRect('{"at": [17, 38], "size": [1886, 1030], "title": "x"}') },
+        { x: 17, y: 38, width: 1886, height: 1030 });
+    assert.equal(model.windowRect('{}'), null);
+    assert.equal(model.windowRect('not json'), null);
+    assert.equal(model.windowRect('{"at": [0, 0], "size": [0, 500]}'), null);
 });
 
-test('placeBadge stays inside the side margins next to a screen edge', () => {
+test('placeBadge centers across the window just above its bottom edge', () => {
     const size = { width: 60, height: 40 };
     const screen = { width: 1000, height: 600 };
-    assert.deepEqual({ ...model.placeBadge({ x: 5, y: 100 }, size, screen, 18, 8) }, { x: 8, y: 118 });
-    assert.deepEqual({ ...model.placeBadge({ x: 998, y: 100 }, size, screen, 18, 8) }, { x: 932, y: 118 });
+    // An off-center window: centered on the window, not the screen.
+    assert.deepEqual({ ...model.placeBadge({ x: 100, y: 50, width: 300, height: 400 }, size, screen, 48, 8) },
+        { x: 220, y: 362 });
+});
+
+test('placeBadge keeps the badge on screen for a window running off it', () => {
+    const size = { width: 60, height: 40 };
+    const screen = { width: 1000, height: 600 };
+    // A floating window hanging past the bottom-right corner.
+    assert.deepEqual({ ...model.placeBadge({ x: 900, y: 400, width: 400, height: 400 }, size, screen, 48, 8) },
+        { x: 932, y: 552 });
 });
