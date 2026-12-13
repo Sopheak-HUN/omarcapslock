@@ -34,18 +34,17 @@ function screenIndexAt(point, screens) {
   return -1
 }
 
-// Top-left corner for a card of `size` beside a cursor at `local` (relative
-// to the screen), below and to the right of the pointer by `offset`. The card
-// flips to the other side of the cursor on an axis where it would run off
-// screen, then is clamped `margin` inside the edges.
-function placeCard(local, size, screenSize, offset, margin) {
-  function axis(cursor, length, limit) {
-    var start = cursor + offset
-    if (start + length > limit - margin) start = cursor - offset - length
+// Top-left corner for a badge of `size` under a cursor at `local` (relative
+// to the screen): centered on the pointer and `offset` below it, or above it
+// when there is no room below, then clamped `margin` inside the edges.
+function placeBadge(local, size, screenSize, offset, margin) {
+  function clamp(start, length, limit) {
     return Math.round(Math.max(margin, Math.min(start, limit - margin - length)))
   }
+  var y = local.y + offset
+  if (y + size.height > screenSize.height - margin) y = local.y - offset - size.height
   return {
-    x: axis(local.x, size.width, screenSize.width),
-    y: axis(local.y, size.height, screenSize.height)
+    x: clamp(local.x - size.width / 2, size.width, screenSize.width),
+    y: clamp(y, size.height, screenSize.height)
   }
 }

@@ -5,7 +5,7 @@ import vm from 'node:vm';
 
 const source = readFileSync(new URL('../CapsLockModel.js', import.meta.url), 'utf8');
 const model = vm.runInNewContext(source.replace('.pragma library', '')
-    + '; ({ ledPaths, capsLockOn, screenIndexAt, placeCard })');
+    + '; ({ ledPaths, capsLockOn, screenIndexAt, placeBadge })');
 
 test('ledPaths drops blank lines and an unmatched glob', () => {
     assert.deepEqual([...model.ledPaths('/sys/class/leds/input3::capslock/brightness\n\n')],
@@ -34,18 +34,17 @@ test('screenIndexAt finds the screen under the cursor across uneven monitors', (
     assert.equal(model.screenIndexAt({ x: 100, y: -100 }, screens), -1);
 });
 
-test('placeCard sits below-right of the cursor and flips at the far edges', () => {
-    const size = { width: 200, height: 40 };
+test('placeBadge centers under the cursor and flips above it at the bottom edge', () => {
+    const size = { width: 60, height: 40 };
     const screen = { width: 1000, height: 600 };
-    assert.deepEqual({ ...model.placeCard({ x: 100, y: 100 }, size, screen, 18, 8) }, { x: 118, y: 118 });
-    // Near the right edge only x flips, to the cursor's left.
-    assert.deepEqual({ ...model.placeCard({ x: 900, y: 100 }, size, screen, 18, 8) }, { x: 682, y: 118 });
-    // In the bottom-right corner both flip.
-    assert.deepEqual({ ...model.placeCard({ x: 990, y: 590 }, size, screen, 18, 8) }, { x: 772, y: 532 });
+    assert.deepEqual({ ...model.placeBadge({ x: 500, y: 100 }, size, screen, 18, 8) }, { x: 470, y: 118 });
+    // 560 + 18 + 40 runs past 600 - 8, so the badge goes above the pointer.
+    assert.deepEqual({ ...model.placeBadge({ x: 500, y: 560 }, size, screen, 18, 8) }, { x: 470, y: 502 });
 });
 
-test('placeCard clamps inside the margin when neither side fits', () => {
-    const size = { width: 300, height: 40 };
-    const screen = { width: 320, height: 600 };
-    assert.deepEqual({ ...model.placeCard({ x: 160, y: 0 }, size, screen, 18, 8) }, { x: 8, y: 18 });
+test('placeBadge stays inside the side margins next to a screen edge', () => {
+    const size = { width: 60, height: 40 };
+    const screen = { width: 1000, height: 600 };
+    assert.deepEqual({ ...model.placeBadge({ x: 5, y: 100 }, size, screen, 18, 8) }, { x: 8, y: 118 });
+    assert.deepEqual({ ...model.placeBadge({ x: 998, y: 100 }, size, screen, 18, 8) }, { x: 932, y: 118 });
 });

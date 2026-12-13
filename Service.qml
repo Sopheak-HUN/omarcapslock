@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -7,18 +8,19 @@ import qs.Commons as Commons
 import qs.Ui
 import "CapsLockModel.js" as CapsLockModel
 
-// Shows a small card beside the mouse cursor whenever Caps Lock turns on or
-// off. Neither Hyprland's event socket nor Quickshell reports lock state, and
-// a key binding misses layouts that reach Caps Lock another way (both Shifts,
-// say), so the state is read from the keyboards' Caps Lock LEDs, which
-// Hyprland keeps in step with every keyboard.
+// Shows a Caps Lock badge under the mouse cursor when Caps Lock turns on, in
+// the manner of macOS, and takes it away as soon as Caps Lock turns off.
+// Neither Hyprland's event socket nor Quickshell reports lock state, and a key
+// binding misses layouts that reach Caps Lock another way, so the state is
+// read from the keyboards' Caps Lock LEDs, which Hyprland keeps in step with
+// every keyboard.
 Item {
   id: root
 
   // A fixture root standing in for /sys, to try the plugin with fake LEDs.
   readonly property string sysRoot: Quickshell.env("OMARCHY_SYS_ROOT") || ""
   readonly property int pollInterval: 150
-  readonly property int displayDuration: 1200
+  readonly property int displayDuration: 1500
 
   property var ledPaths: []
   // The first reading only records the state, so starting or reloading the
@@ -29,12 +31,13 @@ Item {
   property var targetScreen: null
   property point cursor: Qt.point(0, 0)
 
-  readonly property int pad: Style.space(10)
-  readonly property int gap: Style.space(8)
-  readonly property int cursorOffset: Style.space(18)
+  readonly property int badgeWidth: Style.space(58)
+  readonly property int badgeHeight: Style.space(44)
+  readonly property int cursorOffset: Style.space(22)
   readonly property int edgeMargin: Style.space(8)
-
-  Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
+  // White on the accent unless the accent is light enough that black reads
+  // better (WCAG contrast crosses over at a luminance of about 0.18).
+  readonly property color iconColor: Util.luminance(Commons.Color.accent) > 0.18 ? "black" : "white"
 
   function poll() {
     var readings = []
@@ -52,10 +55,17 @@ Item {
     }
     if (on === root.capsOn) return
     root.capsOn = on
-    cursorQuery.running = true
+    if (on) {
+      cursorQuery.running = true
+    } else {
+      hideTimer.stop()
+      root.opened = false
+    }
   }
 
   function showAt(cursorJson) {
+    // Caps Lock went off again while the cursor was being looked up.
+    if (!root.capsOn) return
     var point = null
     try {
       var parsed = JSON.parse(cursorJson)
@@ -69,7 +79,7 @@ Item {
       root.cursor = Qt.point(point.x - screens[index].x, point.y - screens[index].y)
     } else {
       // Without a cursor position, let the compositor pick the focused output
-      // and sit the card in its middle.
+      // and sit the badge in its middle.
       root.targetScreen = null
       root.cursor = Qt.point(-1, -1)
     }
@@ -138,47 +148,38 @@ Item {
     // the window under the cursor.
     mask: Region {}
 
-    BorderSurface {
-      id: card
+    Rectangle {
+      id: badge
 
       readonly property var placed: root.cursor.x < 0
-        ? Qt.point(Math.round((panel.width - card.width) / 2), Math.round((panel.height - card.height) / 2))
-        : CapsLockModel.placeCard(root.cursor, { width: card.width, height: card.height },
+        ? Qt.point(Math.round((panel.width - badge.width) / 2), Math.round((panel.height - badge.height) / 2))
+        : CapsLockModel.placeBadge(root.cursor, { width: badge.width, height: badge.height },
           { width: panel.width, height: panel.height }, root.cursorOffset, root.edgeMargin)
 
-      x: card.placed.x
-      y: card.placed.y
-      width: card.borderLeft + root.pad + content.implicitWidth + root.pad + card.borderRight
-      height: card.borderTop + root.pad + content.implicitHeight + root.pad + card.borderBottom
-      color: Util.alpha(Commons.Color.background, 0.97)
-      borderSpec: Border.surfaceSpec("popups", "border", Commons.Color.popups.border, Math.max(1, Style.space(2)))
-      radius: Style.cornerRadius
+      x: badge.placed.x
+      y: badge.placed.y
+      width: root.badgeWidth
+      height: root.badgeHeight
+      radius: height / 2
+      color: Commons.Color.accent
 
-      Row {
-        id: content
-        x: card.borderLeft + root.pad
-        y: card.borderTop + root.pad
-        spacing: root.gap
+      layer.enabled: true
+      layer.effect: MultiEffect {
+        shadowEnabled: true
+        shadowColor: "black"
+        shadowOpacity: 0.3
+        shadowBlur: 0.6
+        shadowVerticalOffset: Style.space(3)
+      }
 
-        Text {
-          textFormat: Text.PlainText
-          anchors.verticalCenter: parent.verticalCenter
-          // md-caps_lock and md-apple_keyboard_caps
-          text: root.capsOn ? "\u{F0A9B}" : "\u{F0632}"
-          font.family: Style.font.family
-          font.pixelSize: Style.font.title
-          color: root.capsOn ? Commons.Color.accent : Commons.Color.popups.text
-        }
-
-        Text {
-          textFormat: Text.PlainText
-          anchors.verticalCenter: parent.verticalCenter
-          text: root.capsOn ? strings.t("capsLock.on") : strings.t("capsLock.off")
-          font.family: Style.font.family
-          font.bold: true
-          font.pixelSize: Style.font.body
-          color: Commons.Color.popups.text
-        }
+      Text {
+        textFormat: Text.PlainText
+        anchors.centerIn: parent
+        // md-apple_keyboard_caps, the macOS Caps Lock arrow.
+        text: "\u{F0632}"
+        font.family: Style.font.family
+        font.pixelSize: Style.space(26)
+        color: root.iconColor
       }
     }
   }
