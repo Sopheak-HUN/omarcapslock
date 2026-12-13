@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "sopheak.capslock",
+  "name": "Caps Lock Popup",
+  "version": "1.0.0",
+  "author": "Sopheak-HUN",
+  "homepage": "https://github.com/Sopheak-HUN/omarcapslock",
+  "description": "Shows a small popup beside the mouse cursor whenever Caps Lock turns on or off.",
+  "kinds": ["service"],
+  "entryPoints": {
+    "service": "Service.qml"
+  }
+}
