@@ -4,6 +4,7 @@
   "name": "Caps Lock Popup",
   "version": "1.0.0",
   "author": "Sopheak-HUN",
+  "license": "MIT",
   "homepage": "https://github.com/Sopheak-HUN/omarcapslock",
   "description": "Shows a macOS-style Caps Lock badge near the bottom of the focused window when Caps Lock turns on.",
   "kinds": ["service"],
