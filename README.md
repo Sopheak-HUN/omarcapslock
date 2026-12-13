@@ -60,3 +60,11 @@ omarchy plugin validate .
 ```
 
 To see the badge without a key press, run the service in a scratch Quickshell with `OMARCHY_SYS_ROOT` pointing at a folder that holds fake `sys/class/leds/<name>::capslock/brightness` files, then write `1` to one of them.
+
+## Security
+
+Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md), not in a public issue.
+
+## License
+
+[MIT](LICENSE)
