@@ -1,5 +1,7 @@
 # Caps Lock Popup
 
+![The Caps Lock badge: a blue rounded pill with a white Caps Lock arrow](preview.png)
+
 An Omarchy shell plugin that shows a macOS-style Caps Lock badge when Caps Lock turns on. The badge is a rounded pill in the theme's accent color with the Caps Lock arrow, centered near the bottom of the window you're typing in. It stays for 1.5 seconds and disappears as soon as Caps Lock turns off. Turning Caps Lock off shows nothing.
 
 ## Install
